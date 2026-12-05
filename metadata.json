@@ -1,0 +1,6 @@
+{
+  "name": "Laundrykuy - Customer Portal",
+  "description": "Portal pelanggan layanan laundry cloud self-service mesin cuci & pengering berbasis QR, top-up saldo, dan kurir antar-jemput tersinkronisasi Cloud Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

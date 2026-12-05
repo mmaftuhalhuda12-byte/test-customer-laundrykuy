@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "Data pelanggan Laundrykuy dan saldo dompet aktif.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "balance": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "balance", "updatedAt"]
+    },
+    "Machine": {
+      "title": "Machine",
+      "description": "Unit mesin cuci dan pengering self-service di setiap outlet.",
+      "type": "object",
+      "properties": {
+        "outletName": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["WASHER", "DRYER"] },
+        "qrCode": { "type": "string" },
+        "doorClosed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "RUNNING", "DOOR_OPEN", "MAINTENANCE"] },
+        "cycleSecondsLeft": { "type": "number" },
+        "currentCustomerId": { "type": ["string", "null"] }
+      },
+      "required": ["outletName", "type", "qrCode", "doorClosed", "status", "cycleSecondsLeft", "currentCustomerId"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Catatan seluruh transaksi top-up, siklus mesin, dan kurir.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "type": { "type": "string", "enum": ["TOPUP", "MACHINE_CYCLE", "COURIER_ORDER"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["SUCCESS"] },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "type", "amount", "status", "description", "createdAt"]
+    },
+    "CourierOrder": {
+      "title": "CourierOrder",
+      "description": "Pesanan layanan kurir antar-jemput pelanggan.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "outletName": { "type": "string" },
+        "address": { "type": "string" },
+        "estimatedWeight": { "type": "string" },
+        "notes": { "type": "string" },
+        "fee": { "type": "number" },
+        "isPaid": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["MENUNGGU_KURIR", "MENUJU_LOKASI", "DIPROSES", "DIANTAR_KEMBALI", "SELESAI"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerId", "customerName", "outletName", "address", "estimatedWeight", "fee", "isPaid", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Koleksi data pelanggan dan saldo aktif."
+    },
+    "/machines/{machineId}": {
+      "schema": { "$ref": "#/entities/Machine" },
+      "description": "Koleksi unit mesin cuci dan pengering self-service."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Koleksi log transaksi top-up, pemakaian mesin, dan kurir."
+    },
+    "/courierOrders/{orderDocId}": {
+      "schema": { "$ref": "#/entities/CourierOrder" },
+      "description": "Koleksi pesanan kurir antar-jemput."
+    }
+  }
+}
