@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { AccountModal } from './components/AccountModal';
 import { CourierView } from './components/CourierView';
-import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 import { HistoryView } from './components/HistoryView';
 import { OverviewView } from './components/OverviewView';
 import { SelfServiceView } from './components/SelfServiceView';
@@ -15,14 +14,12 @@ const PortalShell: React.FC = () => {
   const { activeTab } = usePortal();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
-  const [configModalOpen, setConfigModalOpen] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F6] text-neutral-900">
       <TopBar onOpenAccount={() => setAccountModalOpen(true)} />
       <WorkspaceBar
         onOpenTopUp={() => setTopUpModalOpen(true)}
-        onOpenConfig={() => setConfigModalOpen(true)}
         onOpenAccount={() => setAccountModalOpen(true)}
       />
 
@@ -30,7 +27,7 @@ const PortalShell: React.FC = () => {
         {activeTab === 'ringkasan' && (
           <OverviewView
             onOpenTopUp={() => setTopUpModalOpen(true)}
-            onOpenConfig={() => setConfigModalOpen(true)}
+            onOpenAccount={() => setAccountModalOpen(true)}
           />
         )}
         {activeTab === 'mesin' && (
@@ -45,7 +42,7 @@ const PortalShell: React.FC = () => {
       <footer className="border-t border-neutral-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-500">
           <span>Laundrykuy - Customer Portal</span>
-          <span>Terhubung ke koleksi terpusat: customers · machines · transactions · courierOrders</span>
+          <span>Layanan Laundry Mandiri QR &amp; Kurir Antar-Jemput</span>
         </div>
       </footer>
 
@@ -56,10 +53,6 @@ const PortalShell: React.FC = () => {
       <TopUpModal
         open={topUpModalOpen}
         onClose={() => setTopUpModalOpen(false)}
-      />
-      <FirebaseConfigModal
-        open={configModalOpen}
-        onClose={() => setConfigModalOpen(false)}
       />
       <ToastContainer />
     </div>

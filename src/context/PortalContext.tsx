@@ -1,10 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FirebaseConfigData,
-  clearFirebaseConfigOverride,
-  loadActiveFirebaseConfig,
-  saveFirebaseConfigOverride,
-} from '../config/firebaseConfig';
+import { FirebaseConfigData, loadActiveFirebaseConfig } from '../config/firebaseConfig';
 import { laundryService } from '../services/laundryService';
 import type {
   ActionResult,
@@ -26,25 +21,18 @@ interface ToastMessage {
 interface PortalContextValue {
   activeTab: PortalTab;
   setActiveTab: (tab: PortalTab) => void;
-  customers: Customer[];
   activeCustomer: Customer | null;
-  setActiveCustomerId: (id: string) => void;
   machines: Machine[];
-  transactions: Transaction[];
-  courierOrders: CourierOrder[];
   customerTransactions: Transaction[];
   customerCourierOrders: CourierOrder[];
   connectionStatus: ConnectionStatus;
-  activeConfig: FirebaseConfigData | null;
   toasts: ToastMessage[];
   pushToast: (tone: ToastMessage['tone'], text: string) => void;
   dismissToast: (id: string) => void;
-  applyFirebaseConfig: (config: FirebaseConfigData) => Promise<void>;
-  switchToLocalSimulation: () => Promise<void>;
   reconnectCurrent: () => Promise<void>;
-  resetLocalSimulation: () => Promise<ActionResult>;
-  seedFirestoreDemoData: () => Promise<ActionResult>;
   registerOrLoginCustomer: (name: string, email: string) => Promise<ActionResult<Customer>>;
+  loginDemoCustomer: () => Promise<ActionResult<Customer>>;
+  logoutCustomer: () => void;
   topUpBalance: (amount: number) => Promise<ActionResult>;
   toggleMachineDoor: (machineId: string, doorClosed: boolean) => Promise<ActionResult>;
   startMachineCycle: (qrCode: string) => Promise<ActionResult>;
@@ -64,19 +52,20 @@ const PortalContext = createContext<PortalContextValue | null>(null);
 export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<PortalTab>('ringkasan');
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customersLoaded, setCustomersLoaded] = useState(false);
   const [activeCustomerId, setActiveCustomerIdState] = useState<string>(() => {
     return localStorage.getItem(ACTIVE_CUSTOMER_STORAGE_KEY) || '';
   });
   const [machines, setMachines] = useState<Machine[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [courierOrders, setCourierOrders] = useState<CourierOrder[]>([]);
-  const [activeConfig, setActiveConfig] = useState<FirebaseConfigData | null>(() =>
+  const [activeConfig] = useState<FirebaseConfigData | null>(() =>
     loadActiveFirebaseConfig()
   );
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>({
-    mode: 'simulation',
+    mode: 'connecting',
     projectId: null,
-    message: 'Memulai layanan...',
+    message: 'Menghubungkan layanan...',
     lastSyncedAt: null,
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -104,7 +93,10 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const connectWithConfig = useCallback(async (config: FirebaseConfigData | null) => {
     await laundryService.connect(config, {
-      onCustomers: setCustomers,
+      onCustomers: (items) => {
+        setCustomers(items);
+        setCustomersLoaded(true);
+      },
       onMachines: setMachines,
       onTransactions: setTransactions,
       onCourierOrders: setCourierOrders,
@@ -119,14 +111,14 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [activeConfig, connectWithConfig]);
 
-  // Ensure an active customer is auto-selected if list loads and current ID is missing
+  // Clear stale customer ID only if snapshot loaded and stored ID no longer exists (never auto-pick another user)
   useEffect(() => {
-    if (customers.length === 0) return;
+    if (!customersLoaded || !activeCustomerId) return;
     const stillExists = customers.some((c) => c.id === activeCustomerId);
     if (!stillExists) {
-      setActiveCustomerId(customers[0].id);
+      setActiveCustomerId('');
     }
-  }, [customers, activeCustomerId, setActiveCustomerId]);
+  }, [customers, customersLoaded, activeCustomerId, setActiveCustomerId]);
 
   // Real-time automatic countdown engine for RUNNING machines
   const machinesRef = useRef<Machine[]>(machines);
@@ -137,7 +129,6 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const running = machinesRef.current.filter((m) => m.status === 'RUNNING');
       for (const machine of running) {
         const nextSeconds = Math.max(0, machine.cycleSecondsLeft - 1);
-        // Update smoothly in local mode every second; in Firestore mode update state locally & sync every 5s or at 0
         if (!laundryService.isFirestoreActive()) {
           void laundryService.updateMachineCycleTick(machine.id, nextSeconds, machine.doorClosed);
         } else {
@@ -166,6 +157,7 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const activeCustomer = useMemo(() => {
+    if (!activeCustomerId) return null;
     return customers.find((c) => c.id === activeCustomerId) || null;
   }, [customers, activeCustomerId]);
 
@@ -179,36 +171,9 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return courierOrders.filter((o) => o.customerId === activeCustomer.id);
   }, [courierOrders, activeCustomer]);
 
-  const applyFirebaseConfig = useCallback(
-    async (config: FirebaseConfigData) => {
-      saveFirebaseConfigOverride(config);
-      setActiveConfig(config);
-      pushToast('info', `Menyambungkan ke proyek Firebase ${config.projectId}...`);
-    },
-    [pushToast]
-  );
-
-  const switchToLocalSimulation = useCallback(async () => {
-    clearFirebaseConfigOverride();
-    setActiveConfig(null);
-    pushToast('info', 'Beralih ke Mode Simulasi Lokal.');
-  }, [pushToast]);
-
   const reconnectCurrent = useCallback(async () => {
     await connectWithConfig(activeConfig);
   }, [activeConfig, connectWithConfig]);
-
-  const resetLocalSimulation = useCallback(async () => {
-    const res = await laundryService.resetLocalSimulation();
-    pushToast(res.ok ? 'success' : 'error', res.message);
-    return res;
-  }, [pushToast]);
-
-  const seedFirestoreDemoData = useCallback(async () => {
-    const res = await laundryService.seedFirestoreDemoData();
-    pushToast(res.ok ? 'success' : 'error', res.message);
-    return res;
-  }, [pushToast]);
 
   const registerOrLoginCustomer = useCallback(
     async (name: string, email: string) => {
@@ -222,10 +187,24 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [setActiveCustomerId, pushToast]
   );
 
+  const loginDemoCustomer = useCallback(async () => {
+    const res = await laundryService.loginDemoCustomer();
+    if (res.ok && res.data) {
+      setActiveCustomerId(res.data.id);
+    }
+    pushToast(res.ok ? 'success' : 'error', res.message);
+    return res;
+  }, [setActiveCustomerId, pushToast]);
+
+  const logoutCustomer = useCallback(() => {
+    setActiveCustomerId('');
+    pushToast('info', 'Anda telah keluar dari akun pelanggan.');
+  }, [setActiveCustomerId, pushToast]);
+
   const topUpBalance = useCallback(
     async (amount: number) => {
       if (!activeCustomer) {
-        const err = { ok: false, message: 'Pilih atau masuk ke akun pelanggan terlebih dahulu.' };
+        const err = { ok: false, message: 'Silakan masuk ke akun pelanggan terlebih dahulu.' };
         pushToast('error', err.message);
         return err;
       }
@@ -248,7 +227,7 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const startMachineCycle = useCallback(
     async (qrCode: string) => {
       if (!activeCustomer) {
-        const err = { ok: false, message: 'Pilih akun pelanggan terlebih dahulu.' };
+        const err = { ok: false, message: 'Silakan masuk ke akun pelanggan terlebih dahulu.' };
         pushToast('error', err.message);
         return err;
       }
@@ -268,7 +247,7 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       fee: number;
     }) => {
       if (!activeCustomer) {
-        const err = { ok: false, message: 'Pilih akun pelanggan terlebih dahulu.' };
+        const err = { ok: false, message: 'Silakan masuk ke akun pelanggan terlebih dahulu.' };
         pushToast('error', err.message);
         return err;
       }
@@ -285,25 +264,18 @@ export const PortalProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const value: PortalContextValue = {
     activeTab,
     setActiveTab,
-    customers,
     activeCustomer,
-    setActiveCustomerId,
     machines,
-    transactions,
-    courierOrders,
     customerTransactions,
     customerCourierOrders,
     connectionStatus,
-    activeConfig,
     toasts,
     pushToast,
     dismissToast,
-    applyFirebaseConfig,
-    switchToLocalSimulation,
     reconnectCurrent,
-    resetLocalSimulation,
-    seedFirestoreDemoData,
     registerOrLoginCustomer,
+    loginDemoCustomer,
+    logoutCustomer,
     topUpBalance,
     toggleMachineDoor,
     startMachineCycle,

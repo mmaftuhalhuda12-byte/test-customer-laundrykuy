@@ -50,7 +50,7 @@ export const HistoryView: React.FC = () => {
               Riwayat Pesanan Kurir
             </h2>
             <p className="text-xs text-neutral-500">
-              Koleksi courierOrders tersinkronisasi otomatis
+              Pembaruan status penjemputan dan pengantaran secara real-time
             </p>
           </div>
           <button
@@ -122,7 +122,7 @@ export const HistoryView: React.FC = () => {
               Riwayat Transaksi Saldo
             </h2>
             <p className="text-xs text-neutral-500">
-              Koleksi transactions untuk top-up, siklus mesin, dan kurir
+              Catatan aktivitas top-up, pemakaian mesin, dan pesanan kurir
             </p>
           </div>
 

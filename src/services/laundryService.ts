@@ -503,6 +503,65 @@ export class LaundryService {
     return { ok: true, message: `Akun pelanggan ${cleanName} berhasil didaftarkan.`, data: created };
   }
 
+  public async loginDemoCustomer(): Promise<ActionResult<Customer>> {
+    const demoEmail = 'nadia.kusuma@mail.id';
+    const demoName = 'Nadia Kusuma';
+    const demoInitialBalance = 125000;
+    const nowIso = new Date().toISOString();
+
+    if (this.firestoreDb) {
+      try {
+        const snap = await getDocs(collection(this.firestoreDb, 'customers'));
+        const existingDoc = snap.docs.find(
+          (d) => String(d.data().email || '').toLowerCase() === demoEmail
+        );
+        if (existingDoc) {
+          const data = existingDoc.data();
+          const customer: Customer = {
+            id: existingDoc.id,
+            name: String(data.name || demoName),
+            email: String(data.email || demoEmail),
+            balance: Number(data.balance || 0),
+            updatedAt: normalizeTimestamp(data.updatedAt),
+          };
+          return { ok: true, message: `Masuk ke akun demo ${customer.name}.`, data: customer };
+        }
+
+        const demoRef = doc(this.firestoreDb, 'customers', 'cust-nadia');
+        const payload = {
+          name: demoName,
+          email: demoEmail,
+          balance: demoInitialBalance,
+          updatedAt: nowIso,
+        };
+        await setDoc(demoRef, payload);
+        return {
+          ok: true,
+          message: `Masuk ke akun demo ${demoName}.`,
+          data: { id: demoRef.id, ...payload },
+        };
+      } catch (error) {
+        return { ok: false, message: logFirestoreError(error, OperationType.WRITE, 'customers') };
+      }
+    }
+
+    const db = readSimDb();
+    let found = db.customers.find((c) => c.email.toLowerCase() === demoEmail);
+    if (!found) {
+      found = {
+        id: 'cust-nadia',
+        name: demoName,
+        email: demoEmail,
+        balance: demoInitialBalance,
+        updatedAt: nowIso,
+      };
+      db.customers = [found, ...db.customers];
+      writeSimDb(db, this.simChannel);
+      this.emitSimSnapshot();
+    }
+    return { ok: true, message: `Masuk ke akun demo ${found.name}.`, data: found };
+  }
+
   public async topUpBalance(customerId: string, amount: number): Promise<ActionResult> {
     if (!Number.isFinite(amount) || amount < 5000) {
       return { ok: false, message: 'Nominal top-up minimal Rp5.000.' };
